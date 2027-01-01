@@ -209,19 +209,19 @@ function render(){
  if(!groups.has(selected))selected=null
  const group=groups.get(selected)
  const ranking=analysisOpen&&!group
- $('monthSpend').hidden=analysisOpen
- $('spendLabel').textContent=month===currentMonth()?'本月累计支出':Number(month.slice(5))+' 月累计支出'
- $('spendValue').textContent=money(total)
+
+
+
  $('categoryTitle').hidden=!analysisOpen
  $('dailyHeading').hidden=analysisOpen
  $('stats').hidden=analysisOpen
  $('back').hidden=!analysisOpen
  $('back').textContent=group?'返回分类':'返回流水'
  $('categoryTitle').textContent=group?selected+'明细':ranking?'月度统计':'每日流水'
- $('report').hidden=!analysisOpen
+
  $('overview').hidden=!ranking
  $('detail').hidden=ranking
- $('summary').textContent=month.replace('-',' 年 ')+' 月 · '+(group?selected:'支出合计')
+ $('summary').textContent=month.replace('-',' 年 ')+' 月 · '+(group?selected:'累计支出')
  $('net').textContent=money(group?group.sum:total)
  $('count').textContent=(group?group.items.length:count)+' 笔'
  $('rows').innerHTML=''
