@@ -80,7 +80,7 @@ function show(m){
 }
 function lock(state){
  busy=state
- for(const id of ['remember','forget','connect','add','logout','restoreBtn','close','remove','submit'])$(id).disabled=state
+ for(const id of ['remember','forget','connect','add','logout','close','remove','submit'])$(id).disabled=state
 }
 async function sync(first=false,manual=false){
  if(busy||$('editor').open||!token)return
@@ -129,7 +129,6 @@ $('logout').onclick=$('forget').onclick=async()=>{
  }catch{alert('未能清除令牌。请在浏览器设置中清除此站点的数据。')}
  finally{lock(false)}
 }
-$('restoreBtn').onclick=()=>$('restore').click()
 let pendingRead=false
 function refreshWhenReady(){
  if(!sha||!token||document.hidden)return
@@ -147,7 +146,7 @@ async function save(rows,m){
  lock(true)
  try{
  const bytes=new TextEncoder().encode(JSON.stringify(rows))
- if(bytes.length>980000)fail('已接近单文件容量限制，请先备份归档。')
+ if(bytes.length>980000)fail('已接近单文件容量限制，请先整理私有仓库中的历史记录。')
  let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
  await check()
  const obj=await request(file,{message:'更新账本',branch:'main',sha,content:btoa(raw)})
@@ -182,15 +181,6 @@ $('entry').onsubmit=async e=>{
  if(await save(rows,r[0].slice(0,7)))$('editor').close()
 }
 $('remove').onclick=async()=>{if(index>=0&&confirm('删除这笔记录？')&&await save(ledger.filter((_,i)=>i!==index),$('month').value))$('editor').close()}
-$('backup').onclick=()=>{
- let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(ledger)],{type:'application/json'}));a.download='shizhang-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
-}
-$('restore').onchange=async e=>{
- const version=sha;const f=e.target.files[0];if(!f)return;e.target.value=''
- try{const rows=JSON.parse(await f.text());if(!valid(rows))throw Error()
- if(version!==sha||busy)return alert('数据已更新，请重新选择文件');if(confirm('用备份中的 '+rows.length+' 条记录替换私有仓库中的 '+ledger.length+' 条？请先备份当前账本。'))save(rows,'')
- }catch{alert('备份格式不正确，未修改账本')}
-}
 function isExpense(r){return r[4]==='支出'&&!r[7]}
 let visible=[]
 function start(){
@@ -218,10 +208,6 @@ function render(){
  const [d,t,name,v,,c]=row
  return '<button class=item data-index='+ledger.indexOf(row)+' type=button><span class=icon>'+esc(c)+'</span><div><b>'+esc(name)+'</b><small>'+esc(d.slice(5)+' '+t)+'</small></div><b>'+money(v)+'</b></button>'
  }).join('')||'<p>'+(query?'没有符合条件的支出':'暂无支出，点击「记一笔」开始记录')+'</p>'
- $('exportBtn').disabled=!visible.length
 }
 $('month').onchange=reset;$('q').oninput=render
-$('exportBtn').onclick=()=>{
-const csv=[['日期','时间','商户','金额（元）','分类'],...visible.map(r=>[...r.slice(0,4),r[5]].map((x,i)=>i===3&&x!=null?(x/100).toFixed(2):x))].map(r=>r.map(x=>'"'+String(x??'').replace(/^([=+@-])/,"'$1").replaceAll('"','""')+'"').join(',')).join('\r\n')
-let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=('拾账')+($('month').value||'全部')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 resume()

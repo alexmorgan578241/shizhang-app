@@ -35,7 +35,7 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 }
 #add:active{transform:translateX(-50%) scale(.97)}
 #book:has(#editor[open]) #add{visibility:hidden}
-</style>
+@media(max-width:375px){#book header strong{font-size:18px}#month{min-width:0;max-width:46%}}</style>
 <section id="login">
 <img class="seal" src="./apple-touch-icon.png" height="54" width="54" alt="拾账"><h1>家庭账本</h1>
 <p>连接 GitHub 私有账本，手机和电脑共用一份记录。</p>
@@ -46,11 +46,11 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 <details><summary>首次连接 · 获取令牌</summary><p>在 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub 创建令牌</a>，建议每台设备单独创建，设置有效期。选择 Only select repositories，仅选私有账本仓库。将 Contents 设为 Read and write，其他权限保持默认。</p><p>仅在自己的正式站点输入。不要把令牌发给他人或写入仓库。勾选记住后，刷新页面会自动连接。</p></details>
 <small>仅在自己的设备上勾选。可解锁此设备的人也能访问账本。点击「退出」可清除本浏览器保存的令牌。</small></section>
 <main id="book" hidden>
-<header><strong><img id=brand src="./apple-touch-icon.png" width="36" height="36" alt="拾账">家庭账本</strong><button id=add class=on>＋ 记一笔</button></header>
+<header><strong><img id=brand src="./apple-touch-icon.png" width="36" height="36" alt="拾账">家庭账本</strong><select id=month aria-label=月份></select><button id=add class=on>＋ 记一笔</button></header>
 <div class=line><div id=notice role=status></div><div><button id=logout>退出</button></div></div>
-<div class=line><select id=month aria-label=月份></select><button id=exportBtn>导出明细 CSV</button></div>
+
 <article><small>支出合计</small><h1 id=net></h1></article>
-<div class=grid><section><div class=line><h2>支出去向</h2></div><div id=cats></div><details open><summary>备份与恢复</summary><p><button id=backup>备份全部 JSON</button> <button id=restoreBtn>恢复备份</button></p><input type=file id=restore hidden accept=".json"><small>点击明细可编辑或删除。保存后自动同步，切回页面时自动获取最新记录。完整备份包含旧记录，文件为明文，请妥善保管。</small></details></section>
+<div class=grid><section><div class=line><h2>支出去向</h2></div><div id=cats></div></section>
 <section><div class=line><h2>支出明细</h2><small id=count></small></div><input id=q style="margin-top:14px" placeholder="搜索商户、金额或分类" aria-label=搜索><div id=rows></div></section></div>
 
 <dialog id=editor><form id=entry>
@@ -63,4 +63,4 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 
 <div class=line><button id=remove type=button style="color:#ad3636">删除</button><button id=submit class=on style="flex:1">保存</button></div>
 </form></dialog>
-</main><script src="app.js?v=categories2"></script></html>
+</main><script src="app.js?v=simple3"></script></html>
