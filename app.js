@@ -64,9 +64,9 @@ async function resume(){
 async function request(path,body){
  let r
  try{r=await fetch(api+path,{method:body?'PUT':'GET',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000),body:body?JSON.stringify(body):undefined})}
- catch{fail('网络异常，操作结果未确认。请先同步检查。')}
+ catch{fail('网络异常，操作结果未确认。请切回页面核对最新记录。')}
  if(r.status===401&&hasRecord)await forgetDevice().catch(()=>{})
- if(!r.ok)fail(({401:'令牌无效或已过期。',403:'访问受限，请检查 Contents 读写权限或 API 限额。',404:'未找到私有账本，请检查令牌授权的仓库。',409:'其他设备已更新账本，请取消编辑、同步后再操作。',422:'版本冲突或数据无效，请先同步检查。'})[r.status]||'操作未确认，请先同步检查。')
+ if(!r.ok)fail(({401:'令牌无效或已过期。',403:'访问受限，请检查 Contents 读写权限或 API 限额。',404:'未找到私有账本，请检查令牌授权的仓库。',409:'其他设备已更新账本，请先记下改动，取消编辑后会自动同步。',422:'版本冲突或数据无效，请切回页面核对最新记录。'})[r.status]||'操作未确认，请切回页面核对最新记录。')
  return r.json()
 }
 async function check(){
@@ -80,7 +80,7 @@ function show(m){
 }
 function lock(state){
  busy=state
- for(const id of ['remember','forget','connect','add','refresh','logout','restoreBtn','close','remove','submit'])$(id).disabled=state
+ for(const id of ['remember','forget','connect','add','logout','restoreBtn','close','remove','submit'])$(id).disabled=state
 }
 async function sync(first=false,manual=false){
  if(busy||$('editor').open||!token)return
@@ -119,7 +119,6 @@ $('signin').onsubmit=async e=>{
  token=value;$('problem').textContent='';$('connect').textContent='正在连接…'
  await sync(true,true);$('connect').textContent='连接账本'
 }
-$('refresh').onclick=()=>sync()
 $('logout').onclick=$('forget').onclick=async()=>{
  if(busy)return
  lock(true)
@@ -131,7 +130,15 @@ $('logout').onclick=$('forget').onclick=async()=>{
  finally{lock(false)}
 }
 $('restoreBtn').onclick=()=>$('restore').click()
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sha)sync()})
+let pendingRead=false
+function refreshWhenReady(){
+ if(!sha||!token||document.hidden)return
+ if($('editor').open){pendingRead=true;return}
+ if(!busy){pendingRead=false;return sync()}
+}
+$('editor').onclose=()=>{if(pendingRead)return refreshWhenReady()}
+document.addEventListener('visibilitychange',refreshWhenReady)
+window.addEventListener('online',refreshWhenReady)
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 $('editor').oncancel=e=>{if(busy)e.preventDefault()}
 async function save(rows,m){
@@ -144,9 +151,9 @@ async function save(rows,m){
  let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
  await check()
  const obj=await request(file,{message:'更新账本',branch:'main',sha,content:btoa(raw)})
- if(!obj.content?.sha)fail('写入未确认，请同步核对。')
+ if(!obj.content?.sha)fail('写入未确认，请核对最新记录。')
  sha=obj.content.sha;ledger=rows;show(m);return true
- }catch(e){alert(e.message);return false}finally{lock(false)}
+ }catch(e){pendingRead=true;alert(e.message);return false}finally{lock(false);if(pendingRead&&!$('editor').open)refreshWhenReady()}
 }
 const presets=new Set(Array.from($('cat').options,o=>o.value))
 function updateCategory(){

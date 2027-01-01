@@ -5,7 +5,7 @@ small,footer{color:#596c73;font-size:13px}section,article{background:white;borde
 
 .item{width:100%;text-align:left;border:0;border-top:1px solid #eee;border-radius:0;font-size:16px}
 dialog{width:min(94vw,420px);border:0;border-radius:22px;padding:22px;color:inherit}dialog::backdrop{background:#122d3766}label{display:block;margin:12px 0;font-size:14px}label input,label select{display:block;margin-top:5px;width:100%;min-width:0;font-size:16px}input[type=checkbox]{display:inline;width:auto}.pair{display:grid;grid-template-columns:1.2fr 1fr;gap:10px}.pair label{margin:4px 0;min-width:0}#amount{font-size:26px}#notice{background:#e2f2ea;color:#245948}#rows .item:hover{background:#f4f7f8}
-#login{max-width:455px;margin:7vh auto;padding:clamp(20px,5vw,38px);box-shadow:0 12px 50px #1943440c}#login h1{font-size:30px;margin:14px 0 0}#login p{font-size:15px;color:#465e62}#login a{color:#12665c}#login #problem{color:#a43921}#login details{border-top:1px solid #dce5e3;padding-top:16px}.seal{background:#153f42;color:#dbf8a1;border-radius:16px;font-size:28px;font-weight:700;width:54px;text-align:center;padding:5px}#connect{width:100%;padding:12px;font-size:16px}#notice{padding:8px;font-size:13px}button:disabled{opacity:.55}#logout,#refresh{padding:7px}#notice+div{white-space:nowrap}
+#login{max-width:455px;margin:7vh auto;padding:clamp(20px,5vw,38px);box-shadow:0 12px 50px #1943440c}#login h1{font-size:30px;margin:14px 0 0}#login p{font-size:15px;color:#465e62}#login a{color:#12665c}#login #problem{color:#a43921}#login details{border-top:1px solid #dce5e3;padding-top:16px}.seal{background:#153f42;color:#dbf8a1;border-radius:16px;font-size:28px;font-weight:700;width:54px;text-align:center;padding:5px}#connect{width:100%;padding:12px;font-size:16px}#notice{padding:8px;font-size:13px}button:disabled{opacity:.55}#logout{padding:7px}#notice+div{white-space:nowrap}
 #entry [hidden]{display:none}
 #editor{max-height:92dvh;overflow-y:auto}
 #entry .pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -27,10 +27,10 @@ dialog{width:min(94vw,420px);border:0;border-radius:22px;padding:22px;color:inhe
 <small>仅在自己的设备上勾选。可解锁此设备的人也能访问账本。点击「退出」可清除本浏览器保存的令牌。</small></section>
 <main id="book" hidden>
 <header><strong><span id=brand>拾</span>家庭账本</strong><button id=add class=on>＋ 记一笔</button></header>
-<div class=line><div id=notice role=status></div><div><button id=refresh>同步</button> <button id=logout>退出</button></div></div>
+<div class=line><div id=notice role=status></div><div><button id=logout>退出</button></div></div>
 <div class=line><select id=month aria-label=月份></select><button id=exportBtn>导出明细 CSV</button></div>
 <article><small>净支出（已扣退款）</small><h1 id=net></h1><div class=line id=totals></div></article>
-<div class=grid><section><div class=line><h2>支出去向</h2><small>退款前</small></div><div id=cats></div><details open><summary>备份与恢复</summary><p><button id=backup>备份全部 JSON</button> <button id=restoreBtn>恢复备份</button></p><input type=file id=restore hidden accept=".json"><small>点击明细可编辑或删除。保存时同步，切换设备后可点同步获取最新记录。备份为明文，请妥善保管。</small></details></section>
+<div class=grid><section><div class=line><h2>支出去向</h2><small>退款前</small></div><div id=cats></div><details open><summary>备份与恢复</summary><p><button id=backup>备份全部 JSON</button> <button id=restoreBtn>恢复备份</button></p><input type=file id=restore hidden accept=".json"><small>点击明细可编辑或删除。保存后自动同步，切回页面时自动获取最新记录。备份为明文，请妥善保管。</small></details></section>
 <section><div class=line><h2>交易明细</h2><small id=count></small></div><nav id=tabs></nav><input id=q placeholder="搜索商户、金额、或分类" aria-label=搜索><div id=rows></div></section></div>
 <footer>人民币 · 结余 = 收入 − 净支出。转账与待核对项不计入收支。跨月退款按到账日抵扣。</footer>
 <dialog id=editor><form id=entry>
@@ -43,4 +43,4 @@ dialog{width:min(94vw,420px);border:0;border-radius:22px;padding:22px;color:inhe
 <label><input type=checkbox id=pending> 待核对，暂不计入汇总</label>
 <div class=line><button id=remove type=button style="color:#ad3636">删除</button><button id=submit class=on style="flex:1">保存</button></div>
 </form></dialog>
-</main><script src="app.js?v=remember1"></script></html>
+</main><script src="app.js?v=autosync1"></script></html>
