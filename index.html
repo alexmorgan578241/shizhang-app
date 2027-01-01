@@ -21,10 +21,10 @@ dialog{width:min(94vw,420px);border:0;border-radius:22px;padding:22px;color:inhe
 <p>连接 GitHub 私有账本，手机和电脑共用一份记录。</p>
 <form id="signin" autocomplete="off">
 <label>GitHub 细粒度访问令牌<input type="password" id="token" autocomplete="off" placeholder="github_pat_…" required spellcheck="false" autocapitalize="none"></label>
-<button class="on" id="connect">连接账本</button></form>
-<p id="problem" role="alert"></p>
-<details><summary>首次连接 · 获取令牌</summary><p>在 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub 创建令牌</a>，建议每台设备单独创建，设置有效期。选择 Only select repositories，仅选私有账本仓库。将 Contents 设为 Read and write，其他权限保持默认。</p><p>仅在自己的正式站点输入。不要把令牌发给他人或写入仓库。页面刷新后需要重新连接。</p></details>
-<small>令牌仅用于 GitHub API，页面不会持久保存。仅能连接指定的私有仓库。</small></section>
+<label style="display:flex;align-items:center;gap:9px;min-height:44px;margin:0 0 8px"><input id="remember" type="checkbox" style="margin:0;width:19px;height:19px;accent-color:#146b60">在此设备记住 30 天</label><button class="on" id="connect">连接账本</button></form>
+<button type="button" hidden id="forget" style="margin-top:10px">清除此设备的令牌</button><p id="problem" role="alert"></p>
+<details><summary>首次连接 · 获取令牌</summary><p>在 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub 创建令牌</a>，建议每台设备单独创建，设置有效期。选择 Only select repositories，仅选私有账本仓库。将 Contents 设为 Read and write，其他权限保持默认。</p><p>仅在自己的正式站点输入。不要把令牌发给他人或写入仓库。勾选记住后，刷新页面会自动连接。</p></details>
+<small>仅在自己的设备上勾选。可解锁此设备的人也能访问账本。点击「退出」可清除本浏览器保存的令牌。</small></section>
 <main id="book" hidden>
 <header><strong><span id=brand>拾</span>家庭账本</strong><button id=add class=on>＋ 记一笔</button></header>
 <div class=line><div id=notice role=status></div><div><button id=refresh>同步</button> <button id=logout>退出</button></div></div>
@@ -43,4 +43,4 @@ dialog{width:min(94vw,420px);border:0;border-radius:22px;padding:22px;color:inhe
 <label><input type=checkbox id=pending> 待核对，暂不计入汇总</label>
 <div class=line><button id=remove type=button style="color:#ad3636">删除</button><button id=submit class=on style="flex:1">保存</button></div>
 </form></dialog>
-</main><script src="app.js?v=mobile2"></script></html>
+</main><script src="app.js?v=remember1"></script></html>

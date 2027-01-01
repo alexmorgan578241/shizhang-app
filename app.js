@@ -8,10 +8,64 @@ let token='',sha='',busy=false,index=-1,ledger=[]
 const api='https://api.github.com/repos/alexmorgan578241/shizhang'
 const file='/contents/data/ledger.json'
 const fail=msg=>{throw new Error(msg)}
+// A non-extractable key avoids storing a plaintext token. Same-origin scripts
+// can still use the key, so opt in only on a trusted device and trusted origin.
+function deviceStore(op,record){
+ return new Promise((resolve,reject)=>{
+  const open=indexedDB.open('shizhang-device-v1',1)
+  open.onupgradeneeded=()=>open.result.createObjectStore('login')
+  open.onerror=open.onblocked=()=>reject(new Error('storage'))
+  open.onsuccess=()=>{
+   const db=open.result
+   try{
+    const tx=db.transaction('login',op==='get'?'readonly':'readwrite')
+    const store=tx.objectStore('login')
+    const task=op==='put'?store.put(record,'active'):store[op]('active')
+    tx.oncomplete=()=>resolve(task.result)
+    tx.onabort=()=>reject(new Error('storage'))
+   }catch(e){reject(e)}finally{db.close()}
+  }
+ })
+}
+async function rememberToken(value){
+ const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+ const iv=crypto.getRandomValues(new Uint8Array(12))
+ const expires=Date.now()+30*86400000
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(String(expires))},key,new TextEncoder().encode(value))
+ await deviceStore('put',{key,iv,data,expires})
+}
+let hasRecord=false
+async function forgetDevice(){
+ await deviceStore('delete')
+ hasRecord=false;$('forget').hidden=true
+}
+async function resume(){
+ if(!('indexedDB' in window))return
+ lock(true)
+ $('connect').textContent='正在检查本机登录…'
+ let value=''
+ try{
+  const rec=await deviceStore('get')
+  if(!rec)return
+  hasRecord=true;$('forget').hidden=false
+  if(!Number.isFinite(rec.expires)||Date.now()>=rec.expires){
+   await forgetDevice();$('problem').textContent='记住登录已到期，请重新输入令牌。';return
+  }
+  const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:rec.iv,additionalData:new TextEncoder().encode(String(rec.expires))},rec.key,rec.data)
+  value=new TextDecoder().decode(raw)
+ }catch{
+  $('problem').textContent='无法读取本机登录，请手动连接。'
+ }finally{lock(false);$('connect').textContent='连接账本'}
+ if(value){
+  token=value;$('connect').textContent='正在自动连接…'
+  await sync(true);$('connect').textContent='连接账本'
+ }
+}
 async function request(path,body){
  let r
  try{r=await fetch(api+path,{method:body?'PUT':'GET',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000),body:body?JSON.stringify(body):undefined})}
  catch{fail('网络异常，操作结果未确认。请先同步检查。')}
+ if(r.status===401&&hasRecord)await forgetDevice().catch(()=>{})
  if(!r.ok)fail(({401:'令牌无效或已过期。',403:'访问受限，请检查 Contents 读写权限或 API 限额。',404:'未找到私有账本，请检查令牌授权的仓库。',409:'其他设备已更新账本，请取消编辑、同步后再操作。',422:'版本冲突或数据无效，请先同步检查。'})[r.status]||'操作未确认，请先同步检查。')
  return r.json()
 }
@@ -26,9 +80,9 @@ function show(m){
 }
 function lock(state){
  busy=state
- for(const id of ['connect','add','refresh','logout','restoreBtn','close','remove','submit'])$(id).disabled=state
+ for(const id of ['remember','forget','connect','add','refresh','logout','restoreBtn','close','remove','submit'])$(id).disabled=state
 }
-async function sync(first=false){
+async function sync(first=false,manual=false){
  if(busy||$('editor').open||!token)return
  lock(true)
  $('notice').textContent='正在同步…'
@@ -41,6 +95,16 @@ async function sync(first=false){
  ledger=rows;sha=obj.sha
  $('login').hidden=true;$('book').hidden=false
  show(first?null:$('month').value)
+ if(manual){
+  try{
+   if($('remember').checked){
+    await rememberToken(token);hasRecord=true
+    $('notice').textContent+=' · 已记住登录'
+   }else if(hasRecord)await forgetDevice()
+  }catch{
+   $('notice').textContent='已连接，但未能更新本机登录。请检查浏览器存储权限。'
+  }
+ }
  }catch(e){
  if(first)token=''
  $(first?'problem':'notice').textContent=e instanceof SyntaxError?'文件无法解析。':e.message
@@ -53,10 +117,19 @@ $('signin').onsubmit=async e=>{
  $('token').value=''
  if(!value.startsWith('github_pat_')){$('problem').textContent='仅接受 GitHub 细粒度令牌。';return}
  token=value;$('problem').textContent='';$('connect').textContent='正在连接…'
- await sync(true);$('connect').textContent='连接账本'
+ await sync(true,true);$('connect').textContent='连接账本'
 }
 $('refresh').onclick=()=>sync()
-$('logout').onclick=()=>location.reload()
+$('logout').onclick=$('forget').onclick=async()=>{
+ if(busy)return
+ lock(true)
+ try{
+  if('indexedDB' in window)await forgetDevice()
+  token='';sha='';ledger=[];$('book').hidden=true
+  location.reload()
+ }catch{alert('未能清除令牌。请在浏览器设置中清除此站点的数据。')}
+ finally{lock(false)}
+}
 $('restoreBtn').onclick=()=>$('restore').click()
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sha)sync()})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
@@ -153,3 +226,4 @@ $('month').onchange=reset;$('q').oninput=render
 $('exportBtn').onclick=()=>{
 const csv=[['日期','时间','商户','金额（元）','类型','分类','待核对原因'],...visible.map(r=>[...r.slice(0,6),r[7]].map((x,i)=>i===3&&x!=null?(x/100).toFixed(2):x))].map(r=>r.map(x=>'"'+String(x??'').replace(/^([=+@-])/,"'$1").replaceAll('"','""')+'"').join(',')).join('\r\n')
 let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download=('拾账')+($('month').value||'全部')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+resume()
