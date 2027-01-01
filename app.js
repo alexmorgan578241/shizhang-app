@@ -74,8 +74,7 @@ async function check(){
  if(!r.private||r.visibility!=='private'||r.id!==1520535703||r.default_branch!=='main')fail('仓库身份、隐私状态或分支异常，已停止读写。')
 }
 function show(m){
- start()
- if([...$('month').options].some(o=>o.value===m)){$('month').value=m;reset()}
+ start(m)
  $('notice').textContent='已同步 · '+new Date().toLocaleTimeString('zh-CN')
 }
 function lock(state){
@@ -182,32 +181,67 @@ $('entry').onsubmit=async e=>{
 }
 $('remove').onclick=async()=>{if(index>=0&&confirm('删除这笔记录？')&&await save(ledger.filter((_,i)=>i!==index),$('month').value))$('editor').close()}
 function isExpense(r){return r[4]==='支出'&&!r[7]}
-let visible=[]
-function start(){
- const data=ledger.filter(isExpense)
- $('month').innerHTML=[...new Set(data.map(r=>r[0].slice(0,7)))].sort().reverse().map(m=>'<option value="'+m+'">'+m.replace('-',' 年 ')+' 月</option>').join('')+'<option value="">全部月份</option>'
- reset()
+let selected=null,returnY=0
+function currentMonth(){
+ const now=new Date()
+ return now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')
 }
-function reset(){$('q').value='';render()}
+function start(m){
+ const today=currentMonth()
+ const months=new Set([today,...ledger.filter(isExpense).map(r=>r[0].slice(0,7))])
+ if(m)months.add(m)
+ const next=m||today
+ if(next!==$('month').value)selected=null
+ $('month').innerHTML=[...months].sort().reverse().map(v=>'<option value="'+v+'">'+v.replace('-',' 年 ')+' 月</option>').join('')
+ $('month').value=next
+ render()
+}
 function render(){
- const data=ledger.filter(r=>isExpense(r)&&r[0].startsWith($('month').value)).sort((a,b)=>(b[0]+b[1]).localeCompare(a[0]+a[1]))
- const out=data.reduce((s,r)=>s+r[3],0)
- $('net').textContent=money(out)
- const cats=new Map()
- for(const r of data)cats.set(r[5],(cats.get(r[5])||0)+r[3])
+ const month=$('month').value,groups=new Map()
+ let total=0,count=0
+ ledger.forEach((r,i)=>{
+  if(!isExpense(r)||r[0].slice(0,7)!==month)return
+  const c=r[5]
+  if(!groups.has(c))groups.set(c,{sum:0,items:[]})
+  const g=groups.get(c)
+  g.items.push({r,i});g.sum+=r[3];total+=r[3];count++
+ })
+ if(!groups.has(selected))selected=null
+ const group=groups.get(selected)
+ $('overview').hidden=!!group
+ $('detail').hidden=!group
+ $('summary').textContent=month.replace('-',' 年 ')+' 月 · '+(group?selected:'支出合计')
+ $('net').textContent=money(group?group.sum:total)
+ $('count').textContent=(group?group.items.length:count)+' 笔'
+ $('rows').innerHTML=''
  $('cats').replaceChildren()
- if(!out)$('cats').textContent='暂无支出'
- for(const [i,[c,n]] of [...cats].sort((a,b)=>b[1]-a[1]).entries()){
- let el=document.createElement('button')
- el.innerHTML='<div class=line><span>'+esc(c)+'　<small>'+Math.round(n/out*100)+'%</small></span><b>'+money(n)+'</b></div><div class=bar><div style="width:'+n/out*100+'%;background:'+['#198575','#e6a444','#6689cc','#b58cc8','#74aea6'][i%5]+'"></div></div>'
- el.onclick=()=>{$('q').value=c;render();$('q').scrollIntoView({block:'center'})};$('cats').append(el)}
- const query=$('q').value.trim().toLowerCase()
- visible=data.filter(r=>[r[0],r[1],r[2],r[5],(r[3]/100).toFixed(2)].join(' ').toLowerCase().includes(query))
- $('count').textContent=visible.length+' 笔'
- $('rows').innerHTML=visible.map(row=>{
- const [d,t,name,v,,c]=row
- return '<button class=item data-index='+ledger.indexOf(row)+' type=button><span class=icon>'+esc(c)+'</span><div><b>'+esc(name)+'</b><small>'+esc(d.slice(5)+' '+t)+'</small></div><b>'+money(v)+'</b></button>'
- }).join('')||'<p>'+(query?'没有符合条件的支出':'暂无支出，点击「记一笔」开始记录')+'</p>'
+ if(!group){
+  if(!count)$('cats').textContent='本月暂无支出，点击「记一笔」开始记录'
+  const sorted=[...groups].sort((a,b)=>b[1].sum-a[1].sum)
+  sorted.forEach(([name,g],i)=>{
+   const btn=document.createElement('button')
+   btn.className='rank'
+   btn.type='button'
+   btn.innerHTML='<span class=pos>'+String(i+1).padStart(2,'0')+'</span><div class=body><div class=line><span class=name>'+esc(name)+'<small>'+g.items.length+' 笔</small></span><b>'+money(g.sum)+'</b></div><div class=bar><div style="background:#198575;width:'+g.sum/total*100+'%"></div></div></div>'
+   btn.onclick=()=>{returnY=window.scrollY;selected=name;render();window.scrollTo(0,0)}
+   $('cats').append(btn)
+  })
+  return
+ }
+ $('categoryTitle').textContent=selected+'明细'
+ const days=new Map()
+ group.items.sort((a,b)=>(b.r[0]+b.r[1]).localeCompare(a.r[0]+a.r[1])||b.i-a.i)
+ for(const item of group.items){
+  const day=item.r[0]
+  if(!days.has(day))days.set(day,[])
+  days.get(day).push(item)
+ }
+ $('rows').innerHTML=[...days].map(([date,items])=>{
+  const sum=items.reduce((s,x)=>s+x.r[3],0)
+  return '<div class="line day"><b>'+Number(date.slice(5,7))+'月'+Number(date.slice(8))+'日</b><span>小计 '+money(sum)+'</span></div>'+
+   items.map(({r,i})=>'<button class=item data-index='+i+' type=button><div><b>'+esc(r[2])+'</b><small>'+esc(r[1].slice(0,5))+'</small></div><b>'+money(r[3])+'</b></button>').join('')
+ }).join('')
 }
-$('month').onchange=reset;$('q').oninput=render
+$('back').onclick=()=>{selected=null;render();window.scrollTo(0,returnY)}
+$('month').onchange=()=>{selected=null;render();window.scrollTo(0,0)}
 resume()

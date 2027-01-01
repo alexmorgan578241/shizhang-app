@@ -35,7 +35,23 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 }
 #add:active{transform:translateX(-50%) scale(.97)}
 #book:has(#editor[open]) #add{visibility:hidden}
-@media(max-width:375px){#book header strong{font-size:18px}#month{min-width:0;max-width:46%}}</style>
+@media(max-width:375px){#book header strong{font-size:18px}#month{min-width:0;max-width:46%}}
+#book [hidden]{display:none}
+#book article h1{margin-bottom:0}
+#cats button.rank{display:flex;align-items:center;gap:12px;text-align:left;padding:14px 0;border-radius:0;border-top:1px solid #edf1f0}
+.rank .pos{font-weight:600;color:#527570;font-size:14px}
+.rank .body{flex:1;min-width:0}
+.rank .bar{margin:9px 0 0;height:6px}
+.rank .name{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.rank .name small{font-weight:400;margin-left:8px;white-space:nowrap}
+.rank b,.item>b{white-space:nowrap;font-size:16px}
+.rank:after{content:'';width:7px;height:7px;border-top:2px solid #849895;border-right:2px solid #849895;transform:rotate(45deg);margin-right:4px}
+#back{color:#12665c;white-space:nowrap;min-height:44px}
+#categoryTitle{overflow-wrap:anywhere}
+.day{background:#eff6f4;padding:8px 10px;border-radius:10px;font-size:14px;margin-top:18px;color:#285c55}
+#rows .item{padding:14px 8px}
+#rows .item div{min-width:0}
+</style>
 <section id="login">
 <img class="seal" src="./apple-touch-icon.png" height="54" width="54" alt="拾账"><h1>家庭账本</h1>
 <p>连接 GitHub 私有账本，手机和电脑共用一份记录。</p>
@@ -49,10 +65,9 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 <header><strong><img id=brand src="./apple-touch-icon.png" width="36" height="36" alt="拾账">家庭账本</strong><select id=month aria-label=月份></select><button id=add class=on>＋ 记一笔</button></header>
 <div class=line><div id=notice role=status></div><div><button id=logout>退出</button></div></div>
 
-<article><small>支出合计</small><h1 id=net></h1></article>
-<div class=grid><section><div class=line><h2>支出去向</h2></div><div id=cats></div></section>
-<section><div class=line><h2>支出明细</h2><small id=count></small></div><input id=q style="margin-top:14px" placeholder="搜索商户、金额或分类" aria-label=搜索><div id=rows></div></section></div>
-
+<article><small id=summary>本月支出</small><h1 id=net></h1><small id=count></small></article>
+<section id=overview><div class=line><h2>分类支出</h2><small>按金额从高到低</small></div><div id=cats></div></section>
+<section id=detail hidden><div class=line><button id=back>返回分类</button><h2 id=categoryTitle></h2></div><div id=rows></div></section>
 <dialog id=editor><form id=entry>
 <header><strong id=title>记一笔</strong><button type=button id=close>取消</button></header>
 <label>金额（元）<input id=amount inputmode=decimal required placeholder="0.00" maxlength=12></label>
@@ -63,4 +78,4 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 
 <div class=line><button id=remove type=button style="color:#ad3636">删除</button><button id=submit class=on style="flex:1">保存</button></div>
 </form></dialog>
-</main><script src="app.js?v=simple3"></script></html>
+</main><script src="app.js?v=monthly1"></script></html>
