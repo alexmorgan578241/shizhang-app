@@ -209,6 +209,11 @@ function render(){
  if(!groups.has(selected))selected=null
  const group=groups.get(selected)
  const ranking=analysisOpen&&!group
+ $('monthSpend').hidden=analysisOpen
+ $('spendLabel').textContent=month===currentMonth()?'本月累计支出':Number(month.slice(5))+' 月累计支出'
+ $('spendValue').textContent=money(total)
+ $('categoryTitle').hidden=!analysisOpen
+ $('dailyHeading').hidden=analysisOpen
  $('stats').hidden=analysisOpen
  $('back').hidden=!analysisOpen
  $('back').textContent=group?'返回分类':'返回流水'
