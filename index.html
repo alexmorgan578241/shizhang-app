@@ -1,4 +1,4 @@
-<!doctype html><html lang=zh-CN><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self' https://api.github.com; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'none'; base-uri 'none'"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="app-version" content="1.0.3"><title>拾账 · 家庭账本</title>
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self' https://api.github.com; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'none'; base-uri 'none'"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="app-version" content="1.0.4"><title>拾账 · 家庭账本</title>
 <meta name="apple-mobile-web-app-title" content="拾账">
 <meta name="theme-color" content="#103f42">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
@@ -52,7 +52,7 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 #rows .item{padding:14px 8px}
 #rows .item div{min-width:0}
 
-#stats{background:#106b60;color:white;font-weight:600;border:0;padding:11px 17px;min-height:44px}
+
 .viewTitle{margin:6px 0 12px}
 #detail{margin-top:0;padding-top:14px}
 #rows,#rows .day:first-child{margin-top:0}
@@ -66,9 +66,15 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 
 
 
-#stats{flex-shrink:0}
+
 #dailyHeading{margin:0;font-size:18px}
-#net{overflow-wrap:anywhere}</style>
+#net{overflow-wrap:anywhere}#report{position:relative}
+#report #stats{position:absolute;inset:0;width:100%;height:100%;padding:0;background:transparent;border:0;border-radius:inherit;color:#def8ed;touch-action:manipulation;z-index:1}
+#stats::after{content:"";position:absolute;right:22px;top:50%;width:10px;height:10px;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:translateY(-50%) rotate(45deg)}
+#stats:focus-visible{outline:3px solid #dbf8a1;outline-offset:-5px}
+#report #stats:active{background:#ffffff12}
+#report:has(#stats:not([hidden])){padding-right:48px}
+</style>
 <section id="login">
 <img class="seal" src="./apple-touch-icon.png" height="54" width="54" alt="拾账"><h1>家庭账本</h1>
 <p>连接 GitHub 私有账本，手机和电脑共用一份记录。</p>
@@ -82,8 +88,8 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 <header><strong><img id=brand src="./apple-touch-icon.png" width="36" height="36" alt="拾账">家庭账本</strong><select id=month aria-label=月份></select><button id=add class=on>＋ 记一笔</button></header>
 <div class=line><div id=notice role=status></div><div><button id=logout>退出</button></div></div>
 
-<article id=report><small id=summary>本月支出</small><h1 id=net></h1><small id=count></small></article>
-<div class="line viewTitle"><button id=back hidden>返回流水</button><h2 id=categoryTitle>每日流水</h2><h2 id=dailyHeading>每日流水</h2><button id=stats>月度统计</button></div>
+<article id=report><small id=summary>本月支出</small><h1 id=net></h1><small id=count></small><button id=stats type=button aria-label="查看月度统计" aria-describedby="summary net count"></button></article>
+<div class="line viewTitle"><button id=back hidden>返回流水</button><h2 id=categoryTitle>每日流水</h2><h2 id=dailyHeading>每日流水</h2></div>
 
 <section id=overview hidden><div class=line><h2>分类支出</h2><small>按金额从高到低</small></div><div id=cats></div></section>
 <section id=detail><div id=rows></div></section>
@@ -99,4 +105,4 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 </form></dialog>
 </main><footer id="releaseBar"><button type="button" id="release" title="点击检查更新并刷新页面">刷新页面</button><span id="releaseHint" role="status"></span></footer>
 <!-- 发布时同时递增 app-version 和两个脚本的版本号 -->
-<script src="app.js?v=1.0.3"></script><script src="update.js?v=1.0.3"></script></html>
+<script src="app.js?v=1.0.4"></script><script src="update.js?v=1.0.4"></script></html>
