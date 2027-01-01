@@ -181,7 +181,7 @@ $('entry').onsubmit=async e=>{
 }
 $('remove').onclick=async()=>{if(index>=0&&confirm('删除这笔记录？')&&await save(ledger.filter((_,i)=>i!==index),$('month').value))$('editor').close()}
 function isExpense(r){return r[4]==='支出'&&!r[7]}
-let selected=null,returnY=0
+let selected=null,returnY=0,analysisOpen=false,dailyY=0
 function currentMonth(){
  const now=new Date()
  return now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')
@@ -197,25 +197,31 @@ function start(m){
  render()
 }
 function render(){
- const month=$('month').value,groups=new Map()
+ const month=$('month').value,groups=new Map(),daily=[]
  let total=0,count=0
  ledger.forEach((r,i)=>{
   if(!isExpense(r)||r[0].slice(0,7)!==month)return
   const c=r[5]
   if(!groups.has(c))groups.set(c,{sum:0,items:[]})
   const g=groups.get(c)
-  g.items.push({r,i});g.sum+=r[3];total+=r[3];count++
+  daily.push({r,i});g.items.push({r,i});g.sum+=r[3];total+=r[3];count++
  })
  if(!groups.has(selected))selected=null
  const group=groups.get(selected)
- $('overview').hidden=!!group
- $('detail').hidden=!group
+ const ranking=analysisOpen&&!group
+ $('stats').hidden=analysisOpen
+ $('back').hidden=!analysisOpen
+ $('back').textContent=group?'返回分类':'返回流水'
+ $('categoryTitle').textContent=group?selected+'明细':ranking?'月度统计':'每日流水'
+ $('report').hidden=!analysisOpen
+ $('overview').hidden=!ranking
+ $('detail').hidden=ranking
  $('summary').textContent=month.replace('-',' 年 ')+' 月 · '+(group?selected:'支出合计')
  $('net').textContent=money(group?group.sum:total)
  $('count').textContent=(group?group.items.length:count)+' 笔'
  $('rows').innerHTML=''
  $('cats').replaceChildren()
- if(!group){
+ if(ranking){
   if(!count)$('cats').textContent='本月暂无支出，点击「记一笔」开始记录'
   const sorted=[...groups].sort((a,b)=>b[1].sum-a[1].sum)
   sorted.forEach(([name,g],i)=>{
@@ -228,10 +234,11 @@ function render(){
   })
   return
  }
- $('categoryTitle').textContent=selected+'明细'
+ const entries=group?group.items:daily
+ if(!entries.length){$('rows').textContent='本月暂无支出，点击「记一笔」开始记录';return}
  const days=new Map()
- group.items.sort((a,b)=>(b.r[0]+b.r[1]).localeCompare(a.r[0]+a.r[1])||b.i-a.i)
- for(const item of group.items){
+ entries.sort((a,b)=>(b.r[0]+b.r[1]).localeCompare(a.r[0]+a.r[1])||b.i-a.i)
+ for(const item of entries){
   const day=item.r[0]
   if(!days.has(day))days.set(day,[])
   days.get(day).push(item)
@@ -239,9 +246,14 @@ function render(){
  $('rows').innerHTML=[...days].map(([date,items])=>{
   const sum=items.reduce((s,x)=>s+x.r[3],0)
   return '<div class="line day"><b>'+Number(date.slice(5,7))+'月'+Number(date.slice(8))+'日</b><span>小计 '+money(sum)+'</span></div>'+
-   items.map(({r,i})=>'<button class=item data-index='+i+' type=button><div><b>'+esc(r[2])+'</b><small>'+esc(r[1].slice(0,5))+'</small></div><b>'+money(r[3])+'</b></button>').join('')
+   items.map(({r,i})=>'<button class=item data-index='+i+' type=button>'+(group?'':'<span class=icon>'+esc(r[5])+'</span>')+'<div><b>'+esc(r[2])+'</b><small>'+esc(r[1].slice(0,5))+'</small></div><b>'+money(r[3])+'</b></button>').join('')
  }).join('')
 }
-$('back').onclick=()=>{selected=null;render();window.scrollTo(0,returnY)}
-$('month').onchange=()=>{selected=null;render();window.scrollTo(0,0)}
+$('stats').onclick=()=>{dailyY=window.scrollY;analysisOpen=true;selected=null;render();window.scrollTo(0,0)}
+$('back').onclick=()=>{
+ const fromCategory=selected!==null
+ if(!fromCategory)analysisOpen=false
+ selected=null;render();window.scrollTo(0,fromCategory?returnY:dailyY)
+}
+$('month').onchange=()=>{dailyY=0;selected=null;render();window.scrollTo(0,0)}
 resume()

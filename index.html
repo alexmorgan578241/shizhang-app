@@ -51,6 +51,12 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 .day{background:#eff6f4;padding:8px 10px;border-radius:10px;font-size:14px;margin-top:18px;color:#285c55}
 #rows .item{padding:14px 8px}
 #rows .item div{min-width:0}
+
+#stats{background:#106b60;color:white;font-weight:600;border:0;padding:11px 17px;min-height:44px}
+.viewTitle{margin:6px 0 12px}
+#detail{margin-top:0;padding-top:14px}
+#rows,#rows .day:first-child{margin-top:0}
+#detail .icon{max-width:30%;overflow-wrap:anywhere;font-size:13px;padding:7px 9px}
 </style>
 <section id="login">
 <img class="seal" src="./apple-touch-icon.png" height="54" width="54" alt="拾账"><h1>家庭账本</h1>
@@ -65,9 +71,10 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 <header><strong><img id=brand src="./apple-touch-icon.png" width="36" height="36" alt="拾账">家庭账本</strong><select id=month aria-label=月份></select><button id=add class=on>＋ 记一笔</button></header>
 <div class=line><div id=notice role=status></div><div><button id=logout>退出</button></div></div>
 
-<article><small id=summary>本月支出</small><h1 id=net></h1><small id=count></small></article>
-<section id=overview><div class=line><h2>分类支出</h2><small>按金额从高到低</small></div><div id=cats></div></section>
-<section id=detail hidden><div class=line><button id=back>返回分类</button><h2 id=categoryTitle></h2></div><div id=rows></div></section>
+<div class="line viewTitle"><button id=back hidden>返回流水</button><h2 id=categoryTitle>每日流水</h2><button id=stats>月度统计</button></div>
+<article id=report hidden><small id=summary>本月支出</small><h1 id=net></h1><small id=count></small></article>
+<section id=overview hidden><div class=line><h2>分类支出</h2><small>按金额从高到低</small></div><div id=cats></div></section>
+<section id=detail><div id=rows></div></section>
 <dialog id=editor><form id=entry>
 <header><strong id=title>记一笔</strong><button type=button id=close>取消</button></header>
 <label>金额（元）<input id=amount inputmode=decimal required placeholder="0.00" maxlength=12></label>
@@ -78,4 +85,4 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 
 <div class=line><button id=remove type=button style="color:#ad3636">删除</button><button id=submit class=on style="flex:1">保存</button></div>
 </form></dialog>
-</main><script src="app.js?v=monthly1"></script></html>
+</main><script src="app.js?v=daily1"></script></html>
