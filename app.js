@@ -156,28 +156,18 @@ async function save(rows,m){
  }catch(e){pendingRead=true;alert(e.message);return false}finally{lock(false);if(pendingRead&&!$('editor').open)refreshWhenReady()}
 }
 const presets=new Set(Array.from($('cat').options,o=>o.value))
-function updateCategory(){
- const custom=$('customOption').selected
- $('customLabel').hidden=!custom
- $('customCat').disabled=!custom
- $('customCat').required=custom
-}
-$('cat').onchange=()=>{updateCategory();if(!$('customCat').disabled)$('customCat').focus()}
 function openEntry(i){
  if(busy)return;index=i;const now=new Date(), day=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
  const [d,t,n,v,k,c,p,w]=ledger[i]||[day,'','','','支出','','']
  const category=$('cat')
  category.querySelectorAll('[data-extra]').forEach(o=>o.remove())
- for(const name of new Set(ledger.filter(isExpense).map(r=>r[5]))){
-  if(presets.has(name)&&name!=='__custom__')continue
-  const option=new Option(name,name)
+ if(c&&!presets.has(c)){
+  const option=new Option(c,c)
   option.dataset.extra='1'
-  category.insertBefore(option,$('customOption'))
+  category.append(option)
  }
- $('customCat').value=''
  $('title').textContent=i<0?'记一笔':'修改记录';$('remove').hidden=i<0
  for(const [id,value] of Object.entries({date:d,what:n,amount:v?(v/100).toFixed(2):'',cat:c}))$(id).value=value
- updateCategory()
  $('editor').showModal();$('amount').focus()
 }
 $('add').onclick=()=>openEntry(-1)
@@ -187,7 +177,7 @@ $('entry').onsubmit=async e=>{
  e.preventDefault()
  const get=id=>$(id).value.trim(),s=get('amount')
  if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(s)||Number(s)<=0)return alert('金额必须大于零，最多两位小数')
- const r=[get('date'),ledger[index]?.[1]??new Date().toTimeString().slice(0,5),get('what'),Math.round(Number(s)*100),'支出',$('customOption').selected?get('customCat'):get('cat'),ledger[index]?.[6]??'','']
+ const r=[get('date'),ledger[index]?.[1]??new Date().toTimeString().slice(0,5),get('what'),Math.round(Number(s)*100),'支出',get('cat'),ledger[index]?.[6]??'','']
  const rows=ledger.slice();rows[index<0?rows.length:index]=r
  if(await save(rows,r[0].slice(0,7)))$('editor').close()
 }
