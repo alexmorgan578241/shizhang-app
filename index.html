@@ -1,4 +1,4 @@
-<!doctype html><html lang=zh-CN><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://api.github.com; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'none'; base-uri 'none'"><meta name=viewport content="width=device-width,initial-scale=1"><title>拾账 · 家庭账本</title>
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https://api.github.com; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'none'; base-uri 'none'"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>拾账 · 家庭账本</title>
 <meta name="apple-mobile-web-app-title" content="拾账">
 <meta name="theme-color" content="#103f42">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
@@ -20,7 +20,22 @@ dialog{width:min(94vw,420px);border:0;border-radius:22px;padding:22px;color:inhe
 #date{-webkit-appearance:none;appearance:none}
 #date::-webkit-date-and-time-value{text-align:left;margin:0}
 @media(max-width:380px){#editor{padding:16px}}
-#brand{padding:0;vertical-align:middle} .seal{display:block} </style>
+#brand{padding:0;vertical-align:middle} .seal{display:block} 
+body{padding-top:max(20px,env(safe-area-inset-top,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#book{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+#add{
+ position:fixed;z-index:10;left:50%;transform:translateX(-50%);
+ bottom:calc(14px + env(safe-area-inset-bottom,0px));
+ display:flex;justify-content:center;align-items:center;
+ width:clamp(148px,44vw,190px);min-height:54px;padding:12px 22px;
+ background:#106b60;color:#fff;border:1px solid #ffffff55;border-radius:999px;
+ font-size:18px;font-weight:650;white-space:nowrap;touch-action:manipulation;
+ box-shadow:0 6px 20px #103f4240,0 2px 5px #103f4226;
+}
+#add:active{transform:translateX(-50%) scale(.97)}
+#book:has(#editor[open]) #add{visibility:hidden}
+</style>
 <section id="login">
 <img class="seal" src="./apple-touch-icon.png" height="54" width="54" alt="拾账"><h1>家庭账本</h1>
 <p>连接 GitHub 私有账本，手机和电脑共用一份记录。</p>
