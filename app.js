@@ -61,11 +61,12 @@ async function resume(){
   await sync(true);$('connect').textContent='连接账本'
  }
 }
-async function request(path,body){
+async function request(path,body,optional=false){
  let r
  try{r=await fetch(api+path,{method:body?'PUT':'GET',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000),body:body?JSON.stringify(body):undefined})}
  catch{fail('网络异常，操作结果未确认。请切回页面核对最新记录。')}
  if(r.status===401&&hasRecord)await forgetDevice().catch(()=>{})
+ if(optional&&r.status===404)return null
  if(!r.ok)fail(({401:'令牌无效或已过期。',403:'访问受限，请检查 Contents 读写权限或 API 限额。',404:'未找到私有账本，请检查令牌授权的仓库。',409:'其他设备已更新账本，请先记下改动，取消编辑后会自动同步。',422:'版本冲突或数据无效，请切回页面核对最新记录。'})[r.status]||'操作未确认，请切回页面核对最新记录。')
  return r.json()
 }
@@ -79,10 +80,10 @@ function show(m){
 }
 function lock(state){
  busy=state
- for(const id of ['remember','forget','connect','add','logout','close','remove','submit'])$(id).disabled=state
+ for(const id of ['remember','forget','connect','add','logout','close','remove','submit','budgetEdit','budgetSave','budgetClose','budgetOff','limit'])$(id).disabled=state
 }
 async function sync(first=false,manual=false){
- if(busy||$('editor').open||!token)return
+ if(busy||editing()||!token)return
  lock(true)
  $('notice').textContent='正在同步…'
  try{
@@ -91,6 +92,7 @@ async function sync(first=false,manual=false){
  if(obj.encoding!=='base64'||!obj.sha)fail('账本格式异常或文件过大，已停止读取。')
  const rows=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(obj.content),x=>x.charCodeAt(0))))
  if(!valid(rows))fail('账单校验失败，未加载。')
+ await readLimits()
  ledger=rows;sha=obj.sha
  $('login').hidden=true;$('book').hidden=false
  show(first?null:$('month').value)
@@ -131,7 +133,7 @@ $('logout').onclick=$('forget').onclick=async()=>{
 let pendingRead=false
 function refreshWhenReady(){
  if(!sha||!token||document.hidden)return
- if($('editor').open){pendingRead=true;return}
+ if(editing()){pendingRead=true;return}
  if(!busy){pendingRead=false;return sync()}
 }
 $('editor').onclose=()=>{if(pendingRead)return refreshWhenReady()}
@@ -151,7 +153,7 @@ async function save(rows,m){
  const obj=await request(file,{message:'更新账本',branch:'main',sha,content:btoa(raw)})
  if(!obj.content?.sha)fail('写入未确认，请核对最新记录。')
  sha=obj.content.sha;ledger=rows;show(m);return true
- }catch(e){pendingRead=true;alert(e.message);return false}finally{lock(false);if(pendingRead&&!$('editor').open)refreshWhenReady()}
+ }catch(e){pendingRead=true;alert(e.message);return false}finally{lock(false);if(pendingRead&&!editing())refreshWhenReady()}
 }
 const presets=new Set(Array.from($('cat').options,o=>o.value))
 function openEntry(i){
@@ -188,7 +190,7 @@ function currentMonth(){
 }
 function start(m){
  const today=currentMonth()
- const months=new Set([today,...ledger.filter(isExpense).map(r=>r[0].slice(0,7))])
+ const months=new Set([today,...Object.keys(limits),...ledger.filter(isExpense).map(r=>r[0].slice(0,7))])
  if(m)months.add(m)
  const next=m||today
  if(next!==$('month').value)selected=null
@@ -224,6 +226,7 @@ function render(){
  $('summary').textContent=month.replace('-',' 年 ')+' 月 · '+(group?selected:'累计支出')
  $('net').textContent=money(group?group.sum:total)
  $('count').textContent=(group?group.items.length:count)+' 笔'
+ drawBudget(month,total)
  $('rows').innerHTML=''
  $('cats').replaceChildren()
  if(ranking){
@@ -261,4 +264,82 @@ $('back').onclick=()=>{
  selected=null;render();window.scrollTo(0,fromCategory?returnY:dailyY)
 }
 $('month').onchange=()=>{dailyY=0;selected=null;render();window.scrollTo(0,0)}
+
+const limitFile='/contents/data/budgets.json'
+let limits={},limitSha='',limitFailed=false
+function editing(){return $('editor').open||$('budgetDialog').open}
+async function readLimits(){
+ try{
+  const obj=await request(limitFile+'?ref=main',null,true)
+  if(obj&&(!obj.sha||obj.encoding!=='base64'))throw Error()
+  const data=obj?JSON.parse(atob(obj.content)):{}
+  if(!data||typeof data!=='object'||Array.isArray(data)||!Object.entries(data).every(([m,v])=>/^\d{4}-(0[1-9]|1[012])$/.test(m)&&Number.isSafeInteger(v)&&v>=0&&v<1e12))throw Error()
+  limits=data;limitSha=obj?.sha||'';limitFailed=false
+ }catch{limitFailed=true}
+}
+function limitAt(month){
+ const key=Object.keys(limits).sort().filter(k=>k<=month).pop()
+ return limits[key]||0
+}
+function drawBudget(month,total,now=new Date()){
+ $('budget').hidden=analysisOpen
+ if(analysisOpen)return
+ const cap=limitAt(month)
+ $('budgetTitle').textContent=limitFailed?'额度读取失败':'每月额度'+(cap?' '+money(cap):'')
+ $('budgetEdit').textContent=limitFailed?'重试':cap?'调整额度':'设置额度'
+ $('progressBox').hidden=limitFailed||!cap
+ if(limitFailed||!cap)return
+ const [y,m]=month.split('-').map(Number),days=new Date(y,m,0).getDate()
+ const delta=(y-now.getFullYear())*12+m-now.getMonth()-1
+ const day=delta<0?days:delta>0?0:now.getDate()
+ const target=Math.round(cap*day/days),diff=total-target
+ const pct=n=>Number((100*n).toFixed(1))+'%'
+ $('budget').classList.toggle('fast',diff>0)
+ $('pace').textContent=total>cap?'已超额度 '+money(total-cap):
+  delta<0?'月末结余 '+money(cap-total):delta>0?'月份尚未开始':
+  diff===0?'与进度持平':(diff>0?'花得快 · 多花 ':'花得慢 · 少花 ')+money(Math.abs(diff))
+ $('spent').style.width=Math.min(100,total/cap*100)+'%'
+ $('marker').style.left=day/days*100+'%'
+ $('spentLabel').textContent='已用 '+pct(total/cap)
+ $('timeLabel').textContent='时间进度 '+day+'/'+days+' 天 · '+pct(day/days)
+ $('paceNote').textContent='日均额度 '+money(Math.round(cap/days))+' · '+(delta===0?'截至今天':delta<0?'全月':'月初')+'参考 '+money(target)+(total<=cap&&delta>=0?' · 剩余 '+money(cap-total):'')
+}
+$('budgetEdit').onclick=()=>{
+ if(busy)return
+ if(limitFailed)return sync()
+ const m=$('month').value,cap=limitAt(m)
+ $('limit').value=cap?(cap/100).toFixed(2):''
+ $('budgetOff').hidden=!cap
+ $('budgetError').textContent=''
+ $('limitHint').textContent='从 '+m.replace('-',' 年 ')+' 月起沿用，直到下次调整。按当月天数平均分配，进度含当天。'
+ $('budgetDialog').showModal();$('limit').focus();$('limit').select()
+}
+$('budgetClose').onclick=()=>$('budgetDialog').close()
+$('budgetDialog').onclose=$('editor').onclose
+$('budgetDialog').oncancel=$('editor').oncancel
+async function writeLimit(value){
+ if(busy||!token||!sha||limitFailed)return
+ const m=$('month').value,next={...limits,[m]:value}
+ lock(true)
+ try{
+  await check()
+  const obj=await request(limitFile,{message:'更新月度额度',branch:'main',...(limitSha?{sha:limitSha}:{}),content:btoa(JSON.stringify(next))})
+  if(!obj.content?.sha)fail('保存未确认，请取消后核对额度。')
+  limits=next;limitSha=obj.content.sha
+  start(m);$('budgetDialog').close()
+ }catch(e){pendingRead=true;$('budgetError').textContent=e.message+' 请取消后核对额度。'}
+ finally{lock(false)}
+}
+$('budgetForm').onsubmit=e=>{
+ e.preventDefault()
+ const v=$('limit').value.trim()
+ if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(v)||Number(v)<=0){$('budgetError').textContent='请输入正数，最多两位小数';return}
+ return writeLimit(Math.round(Number(v)*100))
+}
+$('budgetOff').onclick=()=>{if(confirm('从所选月份起停用额度？之前月份不受影响。'))return writeLimit(0)}
+function tickDay(){
+ const now=new Date()
+ setTimeout(()=>{if(sha&&!analysisOpen&&!editing()&&!busy)start($('month').value);tickDay()},new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,1)-now)
+}
+tickDay()
 resume()
