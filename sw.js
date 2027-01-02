@@ -1,6 +1,6 @@
 // Public shell only. Private API traffic and update checks bypass Cache Storage.
 const prefix='shizhang-app-shell-'
-const version='1.2.0'
+const version='1.3.0'
 const cacheName=prefix+version
 const base=self.registration.scope
 const url=path=>new URL(path,base).href

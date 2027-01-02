@@ -221,9 +221,9 @@ async function save(rows,m){
  }catch(e){pendingRead=true;alert(e.message);return false}finally{lock(false);if(pendingRead&&!editing())refreshWhenReady()}
 }
 const presets=new Set(Array.from($('cat').options,o=>o.value))
-function openEntry(i){
+function openEntry(i,chosen=''){
  if(busy)return;index=i;const now=new Date(), day=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
- const [d,t,n,v,k,c,p,w]=ledger[i]||[day,'','','','支出','','']
+ const [d,t,n,v,k,c,p,w]=ledger[i]||[day,'','','','支出',chosen,'']
  const category=$('cat')
  category.querySelectorAll('[data-extra]').forEach(o=>o.remove())
  if(c&&!presets.has(c)){
@@ -235,7 +235,17 @@ function openEntry(i){
  for(const [id,value] of Object.entries({date:d,what:n,amount:v?(v/100).toFixed(2):'',cat:c}))$(id).value=value
  $('editor').showModal();$('amount').focus()
 }
-$('add').onclick=()=>openEntry(-1)
+$('add').onclick=()=>{if(!busy)$('quick').showModal()}
+$('dismissQuick').onclick=()=>$('quick').close()
+$('quick').onclick=e=>{
+ const picker=$('quick')
+ if(e.target===picker){picker.close();return}
+ const button=e.target.closest('button[data-cat]')
+ if(!button||busy)return
+ picker.close()
+ openEntry(-1,button.dataset.cat)
+}
+$('quick').onclose=()=>{if(pendingRead&&!editing())refreshWhenReady()}
 $('close').onclick=()=>$('editor').close()
 $('rows').onclick=e=>{const b=e.target.closest('button[data-index]');if(b)openEntry(+b.dataset.index)}
 $('entry').onsubmit=async e=>{
@@ -332,7 +342,7 @@ $('month').onchange=()=>{dailyY=0;selected=null;render();window.scrollTo(0,0)}
 
 const limitFile='/contents/data/budgets.json'
 let limits={},limitSha='',limitFailed=false
-function editing(){return $('editor').open||$('budgetDialog').open}
+function editing(){return $('quick').open||$('editor').open||$('budgetDialog').open}
 async function readLimits(){
  try{
   const obj=await request(limitFile+'?ref=main',null,true)
