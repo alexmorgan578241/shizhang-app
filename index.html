@@ -1,9 +1,10 @@
-<!doctype html><html lang=zh-CN><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self' https://api.github.com; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'none'; base-uri 'none'"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="app-version" content="1.1.0"><title>拾账 · 家庭账本</title>
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; form-action 'none'; base-uri 'none'"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="app-version" content="1.2.0"><title>拾账 · 家庭账本</title>
 <meta name="apple-mobile-web-app-title" content="拾账">
 <meta name="theme-color" content="#103f42">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="manifest" href="./manifest.webmanifest">
+<link rel=preload href="app.js?v=1.2.0" as=script>
 <style>
 *{box-sizing:border-box}body{margin:auto;padding:24px 18px 50px;max-width:940px;background:#f4f6f8;color:#192d34;font:16px/1.55 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}header,.line,.item,nav{display:flex;align-items:center;gap:12px}header,.line{justify-content:space-between}strong{font-size:22px}button,select,input{font:inherit;font-size:14px;color:inherit;border:1px solid #dde4e6;background:white;border-radius:12px;padding:10px;cursor:pointer}select{appearance:none;padding-right:29px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M1 1L6 6L11 1' fill='none' stroke='%23192d34'/%3E%3C/svg%3E") no-repeat right 10px center}
 small,footer{color:#596c73;font-size:13px}section,article{background:white;border-radius:22px;padding:22px;margin:16px 0}article{background:#123f42;color:white;position:relative;overflow:hidden}article:after{content:'';position:absolute;right:-64px;top:-110px;width:230px;height:230px;border-radius:50%;box-shadow:0 0 0 22px #ffffff09,0 0 0 47px #ffffff09,0 0 0 72px #ffffff09;pointer-events:none}article small{color:#cee4e2;font-size:14px}h1{font-size:clamp(32px,6vw,48px);margin:3px 0 14px;letter-spacing:-1px}h2{font-size:18px;margin:0}b{display:block}nav{flex-wrap:wrap;margin:16px 0;gap:6px}nav button{border:none;background:#f0f4f5;padding:8px 12px}.on{background:#146b60;color:white}.item{padding:13px 0;border-top:1px solid #eef1f2}.item div{flex:1;overflow-wrap:anywhere}.icon{background:#e9f5ee;color:#216453;border-radius:14px;padding:10px;font-size:14px}.bar{height:8px;background:#f0f3f4;border-radius:10px;margin:6px 0 13px}.bar div{height:100%;border-radius:10px}.grid{display:grid;grid-template-columns:2fr 3fr;gap:14px}.grid section{margin:0;min-width:0}#notice{background:#fff1cc;color:#745015;font-size:14px;padding:10px 14px;border-radius:12px;margin:20px 0 12px}input{width:100%;cursor:text}details{margin:14px 0;font-size:14px}summary{cursor:pointer;color:#176659}#cats button{width:100%;border:none;padding:0}#cats{margin-top:16px}.plus{color:#137464}#brand{background:#153f42;color:#dbf8a1;padding:5px 9px;border-radius:11px;margin-right:7px}#rows{margin-top:12px}#rows p{color:#66777b;font-size:14px}button:hover{filter:brightness(.95)}@media(max-width:700px){.grid{display:block}.grid section{margin-top:14px}section,article{padding:17px}body{padding:19px 13px}.item{gap:8px;font-size:15px}.icon{padding:8px}header{gap:6px}nav button{padding:8px 10px}}
@@ -87,8 +88,11 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 #budgetDialog .line{flex-wrap:wrap}
 #limit{font-size:22px}
 #budgetError{color:#a43814}
+#brandBoot{display:inline-block;background:#153f42;color:#dbf8a1;padding:2px 7px;border-radius:10px;margin-right:7px}
+#login[hidden],#boot[hidden]{display:none}
 </style>
-<section id="login">
+<div id=boot role=status><strong><span id=brandBoot>拾</span>家庭账本</strong><article><small>累计支出</small><h1>¥ —</h1><small>正在打开账本…</small></article></div>
+<section id="login" hidden>
 <img class="seal" src="./apple-touch-icon.png" height="54" width="54" alt="拾账"><h1>家庭账本</h1>
 <p>连接 GitHub 私有账本，手机和电脑共用一份记录。</p>
 <form id="signin" autocomplete="off">
@@ -96,7 +100,7 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 <label style="display:flex;align-items:center;gap:9px;min-height:44px;margin:0 0 8px"><input id="remember" type="checkbox" style="margin:0;width:19px;height:19px;accent-color:#146b60">在此设备记住 30 天</label><button class="on" id="connect">连接账本</button></form>
 <button type="button" hidden id="forget" style="margin-top:10px">清除此设备的令牌</button><p id="problem" role="alert"></p>
 <details><summary>首次连接 · 获取令牌</summary><p>在 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub 创建令牌</a>，建议每台设备单独创建，设置有效期。选择 Only select repositories，仅选私有账本仓库。将 Contents 设为 Read and write，其他权限保持默认。</p><p>仅在自己的正式站点输入。不要把令牌发给他人或写入仓库。勾选记住后，刷新页面会自动连接。</p></details>
-<small>仅在自己的设备上勾选。可解锁此设备的人也能访问账本。点击「退出」可清除本浏览器保存的令牌。</small></section>
+<small>仅在自己的设备上勾选。可解锁此设备的人也能访问账本。记住登录时，本机会加密保存最近同步的账单和额度。点击「退出」可清除令牌和本机快照。</small></section>
 <main id="book" hidden>
 <header><strong><img id=brand src="./apple-touch-icon.png" width="36" height="36" alt="拾账">家庭账本</strong><select id=month aria-label=月份></select><button id=add class=on>＋ 记一笔</button></header>
 <div class=line><div id=notice role=status></div><div><button id=logout>退出</button></div></div>
@@ -132,5 +136,5 @@ html{scroll-padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 <div class=line><button id=remove type=button style="color:#ad3636">删除</button><button id=submit class=on style="flex:1">保存</button></div>
 </form></dialog>
 </main><footer id="releaseBar"><button type="button" id="release" title="点击检查更新并刷新页面">刷新页面</button><span id="releaseHint" role="status"></span></footer>
-<!-- 发布时同时递增 app-version 和两个脚本的版本号 -->
-<script src="app.js?v=1.1.0"></script><script src="update.js?v=1.1.0"></script></html>
+<!-- 发布时同时递增 app-version 、预加载、两个脚本和 sw.js 的版本号 -->
+<script src="app.js?v=1.2.0"></script><script src="update.js?v=1.2.0"></script></html>

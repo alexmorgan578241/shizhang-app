@@ -20,7 +20,13 @@ function deviceStore(op,record){
    try{
     const tx=db.transaction('login',op==='get'?'readonly':'readwrite')
     const store=tx.objectStore('login')
-    const task=op==='put'?store.put(record,'active'):store[op]('active')
+    const task=op==='put'?store.put(record,'active'):store[op==='snapshot'?'get':op]('active')
+    // Never recreate a session after logout or replace a different login.
+    if(op==='snapshot')task.onsuccess=()=>{
+     const current=task.result
+     if(current&&current.expires===record.expires&&Date.now()<current.expires)
+      store.put({...current,snapshot:record},'active')
+    }
     tx.oncomplete=()=>resolve(task.result)
     tx.onabort=()=>reject(new Error('storage'))
    }catch(e){reject(e)}finally{db.close()}
@@ -33,13 +39,47 @@ async function rememberToken(value){
  const expires=Date.now()+30*86400000
  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(String(expires))},key,new TextEncoder().encode(value))
  await deviceStore('put',{key,iv,data,expires})
+ session={key,expires}
 }
-let hasRecord=false
+let hasRecord=false,session=null,revision=0,reading=false
+function snapshotParams(iv,expires){
+ return {name:'AES-GCM',iv,additionalData:new TextEncoder().encode('shizhang:1520535703:v1:'+expires)}
+}
+let cacheSequence=0
+async function cacheBook(){
+ if(!session||!sha||Date.now()>=session.expires)return
+ const {key,expires}=session,seq=++cacheSequence
+ try{
+  const iv=crypto.getRandomValues(new Uint8Array(12))
+  const bytes=new TextEncoder().encode(JSON.stringify({ledger,sha,limits,limitSha,limitFailed}))
+  const data=await crypto.subtle.encrypt(snapshotParams(iv,expires),key,bytes)
+  if(seq===cacheSequence&&session?.key===key)await deviceStore('snapshot',{iv,data,expires})
+ }catch{if(session?.key===key)$('notice').textContent+=' · 未能缓存到本机'}
+}
+async function restoreBook(rec){
+ if(!rec.snapshot)return false
+ try{
+  const {iv,data}=rec.snapshot
+  const bytes=await crypto.subtle.decrypt(snapshotParams(iv,rec.expires),rec.key,data)
+  const last=JSON.parse(new TextDecoder().decode(bytes))
+  if(!valid(last.ledger)||!last.sha||!validLimits(last.limits))return false
+  ledger=last.ledger;sha=last.sha;limits=last.limits;limitSha=last.limitSha;limitFailed=last.limitFailed
+  start(null);$('book').hidden=false;$('boot').hidden=true
+  return true
+ }catch{return false}
+}
 async function forgetDevice(){
+ session=null;cacheSequence++
  await deviceStore('delete')
  hasRecord=false;$('forget').hidden=true
 }
 async function resume(){
+ try{await startup()}finally{
+  $('boot').hidden=true
+  $('login').hidden=!$('book').hidden
+ }
+}
+async function startup(){
  if(!('indexedDB' in window))return
  lock(true)
  $('connect').textContent='正在检查本机登录…'
@@ -53,11 +93,14 @@ async function resume(){
   }
   const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:rec.iv,additionalData:new TextEncoder().encode(String(rec.expires))},rec.key,rec.data)
   value=new TextDecoder().decode(raw)
+  session={key:rec.key,expires:rec.expires}
+  await restoreBook(rec)
  }catch{
   $('problem').textContent='无法读取本机登录，请手动连接。'
  }finally{lock(false);$('connect').textContent='连接账本'}
  if(value){
   token=value;$('connect').textContent='正在自动连接…'
+  if(sha){$('connect').textContent='连接账本';sync();return}
   await sync(true);$('connect').textContent='连接账本'
  }
 }
@@ -65,7 +108,14 @@ async function request(path,body,optional=false){
  let r
  try{r=await fetch(api+path,{method:body?'PUT':'GET',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000),body:body?JSON.stringify(body):undefined})}
  catch{fail('网络异常，操作结果未确认。请切回页面核对最新记录。')}
- if(r.status===401&&hasRecord)await forgetDevice().catch(()=>{})
+ if(r.status===401&&hasRecord){
+  $('book').hidden=true;token='';sha='';ledger=[];limits={};limitSha=''
+  $('problem').textContent='令牌已失效，请重新登录。'
+  $('login').hidden=false
+  await forgetDevice().catch(()=>{})
+  if(editing())location.reload()
+  fail('令牌已失效，请重新登录。')
+ }
  if(optional&&r.status===404)return null
  if(!r.ok)fail(({401:'令牌无效或已过期。',403:'访问受限，请检查 Contents 读写权限或 API 限额。',404:'未找到私有账本，请检查令牌授权的仓库。',409:'其他设备已更新账本，请先记下改动，取消编辑后会自动同步。',422:'版本冲突或数据无效，请切回页面核对最新记录。'})[r.status]||'操作未确认，请切回页面核对最新记录。')
  return r.json()
@@ -79,22 +129,30 @@ function show(m){
  $('notice').textContent='已同步 · '+new Date().toLocaleTimeString('zh-CN')
 }
 function lock(state){
+ if(state)revision++
  busy=state
  for(const id of ['remember','forget','connect','add','logout','close','remove','submit','budgetEdit','budgetSave','budgetClose','budgetOff','limit'])$(id).disabled=state
 }
 async function sync(first=false,manual=false){
- if(busy||editing()||!token)return
- lock(true)
- $('notice').textContent='正在同步…'
+ if(busy||editing()||!token||reading)return
+ reading=true
+ if(first)lock(true)
+ const epoch=revision
+ $('notice').textContent=first?'正在同步…':'上次同步数据 · 更新中'
  try{
  await check()
- const obj=await request(file+'?ref=main')
+ if(epoch!==revision)return
+ const [obj,budget]=await Promise.all([request(file+'?ref=main'),readLimits()])
+ if(epoch!==revision||!token)return
+ if(editing()){pendingRead=true;return}
  if(obj.encoding!=='base64'||!obj.sha)fail('账本格式异常或文件过大，已停止读取。')
  const rows=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(obj.content),x=>x.charCodeAt(0))))
  if(!valid(rows))fail('账单校验失败，未加载。')
- await readLimits()
+ limitFailed=!budget
+ if(budget){limits=budget.data;limitSha=budget.sha}
  ledger=rows;sha=obj.sha
  $('login').hidden=true;$('book').hidden=false
+ $('boot').hidden=true
  show(first?null:$('month').value)
  if(manual){
   try{
@@ -106,10 +164,16 @@ async function sync(first=false,manual=false){
    $('notice').textContent='已连接，但未能更新本机登录。请检查浏览器存储权限。'
   }
  }
+ cacheBook()
  }catch(e){
+ if(epoch!==revision)return
  if(first)token=''
  $(first?'problem':'notice').textContent=e instanceof SyntaxError?'文件无法解析。':e.message
- }finally{lock(false)}
+ }finally{
+  reading=false
+  if(first)lock(false)
+  if(pendingRead&&!busy&&!editing())refreshWhenReady()
+ }
 }
 $('signin').onsubmit=async e=>{
  e.preventDefault()
@@ -134,6 +198,7 @@ let pendingRead=false
 function refreshWhenReady(){
  if(!sha||!token||document.hidden)return
  if(editing()){pendingRead=true;return}
+ if(reading){pendingRead=true;return}
  if(!busy){pendingRead=false;return sync()}
 }
 $('editor').onclose=()=>{if(pendingRead)return refreshWhenReady()}
@@ -152,7 +217,7 @@ async function save(rows,m){
  await check()
  const obj=await request(file,{message:'更新账本',branch:'main',sha,content:btoa(raw)})
  if(!obj.content?.sha)fail('写入未确认，请核对最新记录。')
- sha=obj.content.sha;ledger=rows;show(m);return true
+ sha=obj.content.sha;ledger=rows;show(m);await cacheBook();return true
  }catch(e){pendingRead=true;alert(e.message);return false}finally{lock(false);if(pendingRead&&!editing())refreshWhenReady()}
 }
 const presets=new Set(Array.from($('cat').options,o=>o.value))
@@ -273,9 +338,12 @@ async function readLimits(){
   const obj=await request(limitFile+'?ref=main',null,true)
   if(obj&&(!obj.sha||obj.encoding!=='base64'))throw Error()
   const data=obj?JSON.parse(atob(obj.content)):{}
-  if(!data||typeof data!=='object'||Array.isArray(data)||!Object.entries(data).every(([m,v])=>/^\d{4}-(0[1-9]|1[012])$/.test(m)&&Number.isSafeInteger(v)&&v>=0&&v<1e12))throw Error()
-  limits=data;limitSha=obj?.sha||'';limitFailed=false
- }catch{limitFailed=true}
+  if(!validLimits(data))throw Error()
+  return {data,sha:obj?.sha||''}
+ }catch{return null}
+}
+function validLimits(data){
+ return !(!data||typeof data!=='object'||Array.isArray(data)||!Object.entries(data).every(([m,v])=>/^\d{4}-(0[1-9]|1[012])$/.test(m)&&Number.isSafeInteger(v)&&v>=0&&v<1e12))
 }
 function limitAt(month){
  const key=Object.keys(limits).sort().filter(k=>k<=month).pop()
@@ -326,7 +394,7 @@ async function writeLimit(value){
   const obj=await request(limitFile,{message:'更新月度额度',branch:'main',...(limitSha?{sha:limitSha}:{}),content:btoa(JSON.stringify(next))})
   if(!obj.content?.sha)fail('保存未确认，请取消后核对额度。')
   limits=next;limitSha=obj.content.sha
-  start(m);$('budgetDialog').close()
+  start(m);await cacheBook();$('budgetDialog').close()
  }catch(e){pendingRead=true;$('budgetError').textContent=e.message+' 请取消后核对额度。'}
  finally{lock(false)}
 }
@@ -343,3 +411,6 @@ function tickDay(){
 }
 tickDay()
 resume()
+if('serviceWorker' in (window.navigator||{}))window.addEventListener('load',()=>{
+ window.navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
+})
